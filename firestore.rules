@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Alla får läsa turneringen. Bara läraren får skriva.
+    match /turnering/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.token.email.lower() in ['larare@skolan.se'];
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

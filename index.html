@@ -67,7 +67,12 @@ textarea{min-height:300px}
 .hist h3{font-size:24px;margin:22px 0 8px}
 .hist ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px 18px}
 .hist li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}
-.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.tc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.tc input.txt{font-weight:600}
+.tc textarea{min-height:96px}
+.tc .pl{color:var(--mute);white-space:pre-line;font-size:15px}
+.plist{display:block;color:var(--mute);font-size:13px;font-weight:400;line-height:1.3}
 .dlg{position:fixed;inset:0;background:rgb(0 0 0/.5);display:grid;place-items:center;padding:16px;z-index:9}
 .dlg[hidden]{display:none}
 .dlg div{background:var(--bg);border-radius:14px;padding:20px;max-width:420px}
@@ -75,9 +80,14 @@ textarea{min-height:300px}
 details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.ro .adm{display:none!important}
+.scv{font:700 26px "Barlow Condensed",sans-serif;padding:0 4px}
+.login{display:grid;gap:10px;max-width:420px;margin:0 0 24px}
+.login label{font-weight:600;display:grid;gap:4px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:14px}th,td{padding:8px 5px}.hide-s{display:none}header svg.ball{width:150px;height:150px;right:-50px;top:-50px;opacity:.35}}
 </style>
+<script src="config.js"></script>
 </head>
 <body>
 <header>
@@ -106,7 +116,7 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <h2 id="rtitle">Matcher</h2>
   <p class="sub" id="rsub"></p>
   <div class="matches" id="mlist"></div>
-  <div class="bar">
+  <div class="bar adm">
    <button class="b" id="next">Lotta nästa runda</button>
    <button class="b ghost" id="undo">Ta bort senaste rundan</button>
    <span class="sub" id="nexthint" style="margin:0"></span>
@@ -120,9 +130,19 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
  </section>
 
  <section id="v-lag" hidden>
+  <div id="auth" hidden>
+   <form class="login" id="loginf" hidden>
+    <h2>Lärarinloggning</h2>
+    <p class="sub" style="margin:0">Bara läraren kan föra in resultat. Alla andra kan följa tabellen live.</p>
+    <label>E-post<input class="txt" type="email" id="em" autocomplete="username" required></label>
+    <label>Lösenord<input class="txt" type="password" id="pw" autocomplete="current-password" required></label>
+    <div><button class="b" type="submit">Logga in</button></div>
+   </form>
+   <div class="bar" id="loggedin" hidden><span id="who"></span><button class="b ghost sm" id="logout">Logga ut</button></div>
+  </div>
   <div id="setup">
    <h2>Starta turneringen</h2>
-   <p class="sub">Skriv ett lag per rad. Första rundan lottas slumpvis, sedan möts lag med liknande resultat.</p>
+   <p class="sub">Skriv ett lag per rad. Vill du lägga in eleverna direkt, skriv dem efter ett kolon: <b>Lag Blå: Anna, Omar, Lisa</b>. Eleverna går också att lägga till senare. Första rundan lottas slumpvis, sedan möts lag med liknande resultat.</p>
    <div class="rules">
     <div><b>5 poäng</b>Först till 5 vinner matchen</div>
     <div><b>3 – 0</b>Vinst ger 3 poäng, förlust 0</div>
@@ -134,11 +154,11 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   </div>
   <div id="teamsview" hidden>
    <h2>Lag</h2>
-   <p class="sub">Klicka på ett namn för att ändra det.</p>
+   <p class="sub adm">Ändra lagnamn och skriv elevernas namn, en per rad. Det sparas när du lämnar fältet.</p>
    <div class="teams" id="teams"></div>
-   <div class="bar"><button class="b ghost" id="reset">Nollställ hela turneringen</button></div>
+   <div class="bar adm"><button class="b ghost" id="reset">Nollställ hela turneringen</button></div>
   </div>
-  <details>
+  <details class="adm">
    <summary>Säkerhetskopia</summary>
    <p class="sub">Kopiera all turneringsdata som text, eller klistra in en tidigare kopia för att återställa.</p>
    <div class="bar"><button class="b ghost sm" id="copy">Kopiera säkerhetskopia</button></div>
@@ -156,26 +176,46 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={teams:[],rounds:[]};
-let ready=false, store=null, docRef=null, view='tabell';
+let ready=false, store=null, docRef=null, view='tabell', admin=false, user=null;
 const LS='basketturnering-v1';
+const CFG=window.TURNERING_CONFIG||{};
+const ADMINS=(CFG.adminEmails||[]).map(e=>e.toLowerCase());
+const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
 
 /* ---------- lagring ---------- */
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
 async function save(){
+  if(!admin){toast('Logga in som lärare för att ändra');return false}
   S.updated=Date.now();
-  if(store==='db'){try{await docRef.set(JSON.parse(JSON.stringify(S)))}catch(e){toast('Kunde inte spara – försök igen');console.error(e);return false}}
+  if(store==='fb'||store==='db'){try{await docRef.set(JSON.parse(JSON.stringify(S)))}catch(e){toast('Kunde inte spara – försök igen');console.error(e);return false}}
   else{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
   render();return true;
 }
-function setState(d){S={teams:d?.teams||[],rounds:d?.rounds||[],updated:d?.updated||0};render()}
+function setState(d){S={teams:d?.teams||[],rounds:d?.rounds||[],updated:d?.updated||0};render.sig=null;render()}
 
 function initLocal(){
-  store='local';
+  store='local';admin=true;
   try{const r=localStorage.getItem(LS);if(r)setState(JSON.parse(r));else render()}catch(e){render()}
   ready=true;render();
 }
+const loadJS=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+
+async function bootFirebase(){
+  try{for(const f of['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await loadJS(SDK+f)}
+  catch(e){$('status').textContent='Kunde inte ladda Firebase. Kontrollera nätet och ladda om sidan.';return}
+  firebase.initializeApp(CFG.firebase);
+  store='fb';
+  firebase.auth().onAuthStateChanged(u=>{user=u;admin=!!u&&ADMINS.includes((u.email||'').toLowerCase());render.sig=null;render()});
+  docRef=firebase.firestore().doc('turnering/state');
+  docRef.onSnapshot(snap=>{
+    if(snap.exists)setState(snap.data());
+    if(!snap.metadata.fromCache)ready=true;
+    render();
+  },err=>{console.error(err);$('status').textContent='Kunde inte läsa turneringen: '+err.message});
+}
 async function boot(){
   render();
+  if(CFG.firebase?.apiKey){bootFirebase();return}
   let db=null;
   const timer=setTimeout(()=>{if(!ready)initLocal()},10000);
   try{db=await window.claude?.use?.('db')}catch(e){}
@@ -183,7 +223,7 @@ async function boot(){
   docRef=db.doc('turnering/state');
   docRef.onSnapshot(snap=>{
     if(store==='local')return;
-    clearTimeout(timer);store='db';
+    clearTimeout(timer);store='db';admin=true;
     if(snap.exists)setState(snap.data());
     if(!snap.metadata?.fromCache)ready=true;
     render();
@@ -194,7 +234,7 @@ async function boot(){
 const ord=n=>n+((n%10===1||n%10===2)&&n%100!==11&&n%100!==12?':a':':e');
 const name=id=>S.teams.find(t=>t.id===id)?.name??'?';
 function standings(){
-  const T={};S.teams.forEach(t=>T[t.id]={id:t.id,name:t.name,m:0,w:0,l:0,f:0,a:0,p:0,bye:0});
+  const T={};S.teams.forEach(t=>T[t.id]={id:t.id,name:t.name,pl:t.players||[],m:0,w:0,l:0,f:0,a:0,p:0,bye:0});
   S.rounds.forEach(r=>r.matches.forEach(m=>{
     if(m.b==null){const x=T[m.a];if(x){x.p+=3;x.bye++}return}
     if(m.sa==null||m.sb==null)return;
@@ -252,12 +292,12 @@ function render(){
   const left=r?r.matches.filter(m=>m.b!=null&&(m.sa==null||m.sb==null)).length:0;
   $('status').innerHTML=!ready?'Laddar turneringen …':
     !started?'Ingen turnering startad ännu. Gå till <b>Lag</b> för att lägga in lagen.':
-    `<b>${S.teams.length} lag</b> · runda <b>${nr}</b> · ${left?`<b>${left}</b> matcher kvar att rapportera`:'alla matcher i rundan klara'}`+(store==='local'?' · sparas bara i den här webbläsaren':'');
+    `<b>${S.teams.length} lag</b> · runda <b>${nr}</b> · ${left?`<b>${left}</b> matcher kvar att rapportera`:'alla matcher i rundan klara'}`+(store==='local'?' · sparas bara i den här webbläsaren':'')+(store==='fb'?(admin?' · inloggad som lärare':' · uppdateras live'):'');
 
-  $('tbl').innerHTML=st.map((x,i)=>`<tr class="${i<3&&x.m?'top':''}"><td class="rk">${i+1}</td><td>${esc(x.name)}</td><td>${x.m}</td><td>${x.w}</td><td>${x.l}</td><td class="hide-s">${x.f}</td><td class="hide-s">${x.a}</td><td class="${x.d>0?'pos':x.d<0?'neg':''}">${x.d>0?'+':''}${x.d}</td><td class="p">${x.p}</td></tr>`).join('')||`<tr><td colspan="9" style="text-align:left;color:var(--mute)">Inga lag ännu.</td></tr>`;
+  $('tbl').innerHTML=st.map((x,i)=>`<tr class="${i<3&&x.m?'top':''}"><td class="rk">${i+1}</td><td>${esc(x.name)}${x.pl.length?`<span class="plist">${esc(x.pl.join(', '))}</span>`:''}</td><td>${x.m}</td><td>${x.w}</td><td>${x.l}</td><td class="hide-s">${x.f}</td><td class="hide-s">${x.a}</td><td class="${x.d>0?'pos':x.d<0?'neg':''}">${x.d>0?'+':''}${x.d}</td><td class="p">${x.p}</td></tr>`).join('')||`<tr><td colspan="9" style="text-align:left;color:var(--mute)">Inga lag ännu.</td></tr>`;
 
   // matcher – bygg bara om när rundan eller dess resultat ändras, så att inmatning inte försvinner
-  const sig=JSON.stringify([nr,r?.matches,S.teams,ready]);
+  const sig=JSON.stringify([nr,r?.matches,S.teams,ready,admin]);
   if(sig!==render.sig){
     render.sig=sig;
     $('rtitle').textContent=r?`Runda ${nr}`:'Matcher';
@@ -269,9 +309,9 @@ function render(){
       const wa=done&&m.sa>m.sb, wb=done&&m.sb>m.sa;
       return`<div class="m${done?' done':''}" data-i="${i}">
         <div class="t${wa?' w':''}">${esc(name(m.a))}<small>${ord(pos[m.a])} i tabellen</small></div>
-        <div class="sc"><input inputmode="numeric" type="number" min="0" max="99" id="sa${i}" aria-label="Poäng ${esc(name(m.a))}" value="${m.sa??''}"><span>–</span><input inputmode="numeric" type="number" min="0" max="99" id="sb${i}" aria-label="Poäng ${esc(name(m.b))}" value="${m.sb??''}"></div>
+        <div class="sc">${admin?`<input inputmode="numeric" type="number" min="0" max="99" id="sa${i}" aria-label="Poäng ${esc(name(m.a))}" value="${m.sa??''}"><span>–</span><input inputmode="numeric" type="number" min="0" max="99" id="sb${i}" aria-label="Poäng ${esc(name(m.b))}" value="${m.sb??''}">`:`<span class="scv">${m.sa??'·'}</span><span>–</span><span class="scv">${m.sb??'·'}</span>`}</div>
         <div class="t b${wb?' w':''}">${esc(name(m.b))}<small>${ord(pos[m.b])} i tabellen</small></div>
-        <div class="row"><span class="${done?'ok':''}">${done?'Resultat sparat':'Ej rapporterad'}</span><button class="b sm" data-save="${i}">${done?'Ändra':'Spara'}</button></div>
+        <div class="row"><span class="${done?'ok':''}">${done?(admin?'Resultat sparat':'Klar'):'Ej spelad ännu'}</span><button class="b sm adm" data-save="${i}">${done?'Ändra':'Spara'}</button></div>
       </div>`}).join(''):'';
   }
   const can=ready&&started;
@@ -282,8 +322,17 @@ function render(){
 
   $('hist').innerHTML=S.rounds.map((rd,ri)=>({rd,ri})).reverse().map(({rd,ri})=>`<h3>Runda ${ri+1}</h3><ul>${rd.matches.map(m=>m.b==null?`<li><span>${esc(name(m.a))}</span><span>frirunda</span></li>`:`<li><span>${esc(name(m.a))} – ${esc(name(m.b))}</span><b>${m.sa??'·'} – ${m.sb??'·'}</b></li>`).join('')}</ul>`).join('')||'<p class="sub">Inga rundor spelade ännu.</p>';
 
-  $('setup').hidden=started;$('teamsview').hidden=!started;
-  $('teams').innerHTML=S.teams.map(t=>`<input class="txt" id="tn-${esc(t.id)}" data-tid="${esc(t.id)}" value="${esc(t.name)}" aria-label="Lagnamn">`).join('');
+  document.body.classList.toggle('ro',!admin);
+  $('auth').hidden=store!=='fb';$('loginf').hidden=!!user;$('loggedin').hidden=!user;
+  $('who').textContent=user?(admin?'Inloggad som lärare: ':'Kontot saknar lärarbehörighet: ')+(user.email||''):'';
+  $('setup').hidden=started||!admin;$('teamsview').hidden=!started;
+  const tsig=JSON.stringify([S.teams,admin]);
+  if(tsig!==render.tsig&&!$('teams').contains(document.activeElement)){
+    render.tsig=tsig;
+    $('teams').innerHTML=S.teams.map(t=>admin
+      ?`<div class="tc"><input class="txt" id="tn-${esc(t.id)}" data-tid="${esc(t.id)}" value="${esc(t.name)}" aria-label="Lagnamn"><textarea id="tp-${esc(t.id)}" data-pid="${esc(t.id)}" aria-label="Elever i ${esc(t.name)}" placeholder="Elevernas namn, en per rad">${esc((t.players||[]).join('\n'))}</textarea></div>`
+      :`<div class="tc"><b>${esc(t.name)}</b><div class="pl">${esc((t.players||[]).join('\n'))||'Inga elever inlagda'}</div></div>`).join('');
+  }
   $('start').disabled=!ready;
   cnt();
 }
@@ -309,8 +358,8 @@ $('names').addEventListener('input',cnt);
 $('start').addEventListener('click',async()=>{
   const n=lines();
   if(n.length<2){toast('Minst två lag behövs');return}
-  if(new Set(n.map(s=>s.toLowerCase())).size!==n.length){toast('Två lag har samma namn');return}
-  S={teams:n.map((nm,i)=>({id:'t'+(i+1),name:nm})),rounds:[]};
+  if(new Set(n.map(s=>s.split(':')[0].trim().toLowerCase())).size!==n.length){toast('Två lag har samma namn');return}
+  S={teams:n.map((ln,i)=>{const k=ln.indexOf(':');const nm=(k<0?ln:ln.slice(0,k)).trim()||`Lag ${i+1}`;const pl=k<0?[]:ln.slice(k+1).split(',').map(x=>x.trim()).filter(Boolean);return{id:'t'+(i+1),name:nm,players:pl}}),rounds:[]};
   S.rounds.push(makeRound());
   if(await save()){toast('Runda 1 lottad');show('matcher')}
 });
@@ -338,6 +387,11 @@ $('undo').addEventListener('click',async()=>{
   S.rounds.pop();await save();
 });
 $('teams').addEventListener('change',async e=>{
+  const pid=e.target.dataset.pid;
+  if(pid){const t=S.teams.find(t=>t.id===pid);if(!t)return;
+    const pl=e.target.value.split(/[\n,]/).map(x=>x.trim()).filter(Boolean);
+    if(JSON.stringify(pl)===JSON.stringify(t.players||[]))return;
+    t.players=pl;if(await save())toast('Eleverna sparade');return}
   const id=e.target.dataset.tid;if(!id)return;const v=e.target.value.trim();
   const t=S.teams.find(t=>t.id===id);if(!t||!v||v===t.name){e.target.value=t?.name??'';return}
   t.name=v;if(await save())toast('Namnet ändrat');
@@ -355,6 +409,13 @@ $('doimp').addEventListener('click',async()=>{
   if(!(await ask('Ersätta nuvarande turnering med säkerhetskopian?')))return;
   S={teams:d.teams,rounds:d.rounds};await save();toast('Återställd');
 });
+
+$('loginf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  try{await firebase.auth().signInWithEmailAndPassword($('em').value.trim(),$('pw').value);$('pw').value='';toast('Inloggad')}
+  catch(err){toast('Fel e-post eller lösenord')}
+});
+$('logout').addEventListener('click',()=>firebase.auth().signOut());
 
 boot();
 }
