@@ -142,14 +142,15 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   </div>
   <div id="setup">
    <h2>Starta turneringen</h2>
-   <p class="sub">Skriv ett lag per rad. Vill du lägga in eleverna direkt, skriv dem efter ett kolon: <b>Lag Blå: Anna, Omar, Lisa</b>. Eleverna går också att lägga till senare. Första rundan lottas slumpvis, sedan möts lag med liknande resultat.</p>
+   <p class="sub">Ge varje lag ett namn och skriv in elevernas namn, en per rad. Eleverna går också att ändra senare under fliken Lag. Första rundan lottas slumpvis, sedan möts lag med liknande resultat.</p>
    <div class="rules">
     <div><b>5 poäng</b>Först till 5 vinner matchen</div>
     <div><b>3 – 0</b>Vinst ger 3 poäng, förlust 0</div>
     <div><b>+/−</b>Målskillnad avgör vid lika poäng</div>
     <div><b>Nya möten</b>Lag möter nya motståndare så långt det går</div>
    </div>
-   <textarea id="names" aria-label="Lagnamn, ett per rad"></textarea>
+   <div class="teams" id="draft"></div>
+   <div class="bar"><button class="b ghost" id="addt">+ Lägg till lag</button></div>
    <div class="bar"><button class="b" id="start">Starta och lotta runda 1</button><span class="sub" id="cnt" style="margin:0"></span></div>
   </div>
   <div id="teamsview" hidden>
@@ -232,6 +233,7 @@ async function boot(){
 
 /* ---------- beräkningar ---------- */
 const ord=n=>n+((n%10===1||n%10===2)&&n%100!==11&&n%100!==12?':a':':e');
+const plOf=id=>{const p=S.teams.find(t=>t.id===id)?.players||[];return p.length?`<span class="plist">${esc(p.join(', '))}</span>`:''};
 const name=id=>S.teams.find(t=>t.id===id)?.name??'?';
 function standings(){
   const T={};S.teams.forEach(t=>T[t.id]={id:t.id,name:t.name,pl:t.players||[],m:0,w:0,l:0,f:0,a:0,p:0,bye:0});
@@ -303,14 +305,15 @@ function render(){
     $('rtitle').textContent=r?`Runda ${nr}`:'Matcher';
     $('rsub').textContent=r?(nr===1?'Första rundan är slumpvis lottad.':'Lottad efter tabellen: lag med liknande poäng och målskillnad möts, helst nya motståndare.'):'Starta turneringen under Lag för att lotta första rundan.';
     const pos={};st.forEach((x,i)=>pos[x.id]=i+1);
+    const anyPlayed=st.some(x=>x.m>0);
     $('mlist').innerHTML=r?r.matches.map((m,i)=>{
-      if(m.b==null)return`<div class="m done"><div class="bye"><b>${esc(name(m.a))}</b> har frirunda (räknas som vinst, 3 poäng)</div></div>`;
+      if(m.b==null)return`<div class="m done"><div class="bye"><b>${esc(name(m.a))}</b>${plOf(m.a)} har frirunda (räknas som vinst, 3 poäng)</div></div>`;
       const done=m.sa!=null&&m.sb!=null;
       const wa=done&&m.sa>m.sb, wb=done&&m.sb>m.sa;
       return`<div class="m${done?' done':''}" data-i="${i}">
-        <div class="t${wa?' w':''}">${esc(name(m.a))}<small>${ord(pos[m.a])} i tabellen</small></div>
+        <div class="t${wa?' w':''}">${esc(name(m.a))}${plOf(m.a)}${anyPlayed?`<small>${ord(pos[m.a])} i tabellen</small>`:''}</div>
         <div class="sc">${admin?`<input inputmode="numeric" type="number" min="0" max="99" id="sa${i}" aria-label="Poäng ${esc(name(m.a))}" value="${m.sa??''}"><span>–</span><input inputmode="numeric" type="number" min="0" max="99" id="sb${i}" aria-label="Poäng ${esc(name(m.b))}" value="${m.sb??''}">`:`<span class="scv">${m.sa??'·'}</span><span>–</span><span class="scv">${m.sb??'·'}</span>`}</div>
-        <div class="t b${wb?' w':''}">${esc(name(m.b))}<small>${ord(pos[m.b])} i tabellen</small></div>
+        <div class="t b${wb?' w':''}">${esc(name(m.b))}${plOf(m.b)}${anyPlayed?`<small>${ord(pos[m.b])} i tabellen</small>`:''}</div>
         <div class="row"><span class="${done?'ok':''}">${done?(admin?'Resultat sparat':'Klar'):'Ej spelad ännu'}</span><button class="b sm adm" data-save="${i}">${done?'Ändra':'Spara'}</button></div>
       </div>`}).join(''):'';
   }
@@ -336,8 +339,14 @@ function render(){
   $('start').disabled=!ready;
   cnt();
 }
-function cnt(){const n=lines().length;$('cnt').textContent=`${n} lag`}
-const lines=()=>$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+function cnt(){const n=D.filter(d=>d.name.trim()).length;$('cnt').textContent=`${n} lag`}
+let D=Array.from({length:20},(_,i)=>({name:`Lag ${i+1}`,players:''}));
+try{const d=JSON.parse(localStorage.getItem(LS+'-draft'));if(Array.isArray(d)&&d.length)D=d}catch(e){}
+const keepDraft=()=>{try{localStorage.setItem(LS+'-draft',JSON.stringify(D))}catch(e){}};
+function drawDraft(){
+  $('draft').innerHTML=D.map((d,i)=>`<div class="tc"><div style="display:flex;gap:8px"><input class="txt" id="dn${i}" data-dn="${i}" value="${esc(d.name)}" aria-label="Lagnamn ${i+1}"><button class="b ghost sm" data-dx="${i}" aria-label="Ta bort ${esc(d.name)}">✕</button></div><textarea id="dp${i}" data-dp="${i}" aria-label="Elever i ${esc(d.name)}" placeholder="Elevernas namn, en per rad">${esc(d.players)}</textarea></div>`).join('');
+  cnt();
+}
 
 /* ---------- dialog ---------- */
 function ask(msg){return new Promise(res=>{$('dmsg').textContent=msg;$('dlg').hidden=false;$('dyes').focus();
@@ -352,14 +361,19 @@ function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.set
 const h=location.hash.slice(1);if(['tabell','matcher','historik','lag'].includes(h))show(h);
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['tabell','matcher','historik','lag'].includes(h))show(h)});
 
-$('names').value=Array.from({length:20},(_,i)=>`Lag ${i+1}`).join('\n');
-$('names').addEventListener('input',cnt);
+drawDraft();
+$('draft').addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.dn!=null)D[t.dataset.dn].name=t.value;
+  if(t.dataset.dp!=null)D[t.dataset.dp].players=t.value;
+  keepDraft();cnt()});
+$('draft').addEventListener('click',e=>{const x=e.target.closest('[data-dx]')?.dataset.dx;if(x==null)return;D.splice(+x,1);keepDraft();drawDraft()});
+$('addt').addEventListener('click',()=>{D.push({name:`Lag ${D.length+1}`,players:''});keepDraft();drawDraft();$('dn'+(D.length-1)).focus()});
 
 $('start').addEventListener('click',async()=>{
-  const n=lines();
+  const n=D.filter(d=>d.name.trim());
   if(n.length<2){toast('Minst två lag behövs');return}
-  if(new Set(n.map(s=>s.split(':')[0].trim().toLowerCase())).size!==n.length){toast('Två lag har samma namn');return}
-  S={teams:n.map((ln,i)=>{const k=ln.indexOf(':');const nm=(k<0?ln:ln.slice(0,k)).trim()||`Lag ${i+1}`;const pl=k<0?[]:ln.slice(k+1).split(',').map(x=>x.trim()).filter(Boolean);return{id:'t'+(i+1),name:nm,players:pl}}),rounds:[]};
+  if(new Set(n.map(d=>d.name.trim().toLowerCase())).size!==n.length){toast('Två lag har samma namn');return}
+  S={teams:n.map((d,i)=>({id:'t'+(i+1),name:d.name.trim(),players:d.players.split(/[\n,]/).map(x=>x.trim()).filter(Boolean)})),rounds:[]};
   S.rounds.push(makeRound());
   if(await save()){toast('Runda 1 lottad');show('matcher')}
 });
