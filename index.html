@@ -22,7 +22,15 @@ header{background:var(--or);color:var(--orink);position:relative;overflow:hidden
 header h1{font-size:clamp(34px,7vw,52px);font-weight:700}
 header p{margin:4px 0 14px;font-weight:500;max-width:60ch}
 header svg.ball{position:absolute;right:-40px;top:-50px;width:230px;height:230px;opacity:.9}
-nav{display:flex;gap:4px;flex-wrap:wrap}
+nav{display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end}
+#lock{position:absolute;top:14px;right:16px;display:flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:8px 14px;min-height:44px;font:600 17px "Barlow Condensed",sans-serif;color:var(--orink);background:rgb(255 255 255/.3);cursor:pointer}
+header h1{padding-right:110px}
+@media(max-width:480px){#locklbl{display:none}header h1{padding-right:56px}}
+#lock[hidden]{display:none}
+#lock svg{width:20px;height:20px}
+.lockf{display:grid;gap:10px;width:min(360px,80vw)}
+.lockf label{font-weight:600;display:grid;gap:4px}
+.lockf .err{color:var(--lose);font-size:14px;min-height:1.2em;margin:0}
 nav button{font:600 17px "Barlow Condensed",sans-serif;border:0;background:transparent;color:var(--orink);padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{max-width:1240px;margin:0 auto;padding:22px 16px 60px}
@@ -93,13 +101,14 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <header>
  <svg class="ball" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#d9520f" stroke="#1a0d04" stroke-width="3"/><path d="M4 50h92M50 4v92M18 18c18 16 18 48 0 64M82 18c-18 16-18 48 0 64" fill="none" stroke="#1a0d04" stroke-width="3"/></svg>
  <div class="hin">
+  <button id="lock" type="button" aria-label="Lärarläge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path id="shackle" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><span id="locklbl">Lärare</span></button>
   <h1>Basketturnering</h1>
   <p>Först till 5 vinner. Vinst ger 3 poäng. Varje ny runda lottas så att lag med liknande resultat möts.</p>
   <nav role="tablist">
    <button role="tab" data-v="tabell" aria-selected="true">Tabell</button>
    <button role="tab" data-v="matcher" aria-selected="false">Matcher</button>
    <button role="tab" data-v="historik" aria-selected="false">Historik</button>
-   <button role="tab" data-v="lag" aria-selected="false">Lag</button>
+   <button role="tab" data-v="lag" aria-selected="false" class="adm">Lag</button>
   </nav>
  </div>
 </header>
@@ -119,6 +128,7 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <div class="bar adm">
    <button class="b" id="next">Lotta nästa runda</button>
    <button class="b ghost" id="undo">Ta bort senaste rundan</button>
+   <button class="b ghost" id="restart2">Starta om turneringen</button>
    <span class="sub" id="nexthint" style="margin:0"></span>
   </div>
  </section>
@@ -130,16 +140,6 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
  </section>
 
  <section id="v-lag" hidden>
-  <div id="auth" hidden>
-   <form class="login" id="loginf" hidden>
-    <h2>Lärarinloggning</h2>
-    <p class="sub" style="margin:0">Bara läraren kan föra in resultat. Alla andra kan följa tabellen live.</p>
-    <label>E-post<input class="txt" type="email" id="em" autocomplete="username" required></label>
-    <label>Lösenord<input class="txt" type="password" id="pw" autocomplete="current-password" required></label>
-    <div><button class="b" type="submit">Logga in</button></div>
-   </form>
-   <div class="bar" id="loggedin" hidden><span id="who"></span><button class="b ghost sm" id="logout">Logga ut</button></div>
-  </div>
   <div id="setup">
    <h2>Starta turneringen</h2>
    <p class="sub">Ge varje lag ett namn och skriv in elevernas namn, en per rad. Eleverna går också att ändra senare under fliken Lag. Första rundan lottas slumpvis, sedan möts lag med liknande resultat.</p>
@@ -157,7 +157,8 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
    <h2>Lag</h2>
    <p class="sub adm">Ändra lagnamn och skriv elevernas namn, en per rad. Det sparas när du lämnar fältet.</p>
    <div class="teams" id="teams"></div>
-   <div class="bar adm"><button class="b ghost" id="reset">Nollställ hela turneringen</button></div>
+   <div class="bar adm"><button class="b ghost" id="restart">Starta om med samma lag</button><button class="b ghost" id="reset">Nollställ allt</button></div>
+   <p class="sub adm">"Starta om" tar bort alla resultat och lottar en ny första runda med samma lag och elever. "Nollställ allt" går tillbaka till startsidan där du kan ändra lagen.</p>
   </div>
   <details class="adm">
    <summary>Säkerhetskopia</summary>
@@ -170,6 +171,14 @@ details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 </main>
 
 <div class="dlg" id="dlg" hidden><div><p id="dmsg"></p><div class="bar" style="margin:0"><button class="b" id="dyes">Ja</button><button class="b ghost" id="dno">Avbryt</button></div></div></div>
+<div class="dlg" id="ldlg" hidden><div><form class="lockf" id="lockf">
+ <h2 style="font-size:28px">Lärarläge</h2>
+ <p class="sub" style="margin:0" id="lockinfo">Ange lösenordet för att föra in lag, elever och resultat.</p>
+ <label id="emrow" hidden>E-post<input class="txt" type="email" id="em" autocomplete="username"></label>
+ <label id="pwrow">Lösenord<input class="txt" type="password" id="pw" autocomplete="current-password"></label>
+ <p class="err" id="lerr"></p>
+ <div class="bar" style="margin:0"><button class="b" type="submit" id="lgo">Lås upp</button><button class="b ghost" type="button" id="lcancel">Stäng</button></div>
+</form></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -178,6 +187,10 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={teams:[],rounds:[]};
 let ready=false, store=null, docRef=null, view='tabell', admin=false, user=null;
+const PWH=(window.TURNERING_CONFIG||{}).adminPasswordSha256||'';
+const AK='basketturnering-admin';
+const unlocked=()=>{if(!PWH)return true;try{return localStorage.getItem(AK)===PWH}catch(e){return false}};
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const LS='basketturnering-v1';
 const CFG=window.TURNERING_CONFIG||{};
 const ADMINS=(CFG.adminEmails||[]).map(e=>e.toLowerCase());
@@ -195,7 +208,7 @@ async function save(){
 function setState(d){S={teams:d?.teams||[],rounds:d?.rounds||[],updated:d?.updated||0};render.sig=null;render()}
 
 function initLocal(){
-  store='local';admin=true;
+  store='local';admin=unlocked();
   try{const r=localStorage.getItem(LS);if(r)setState(JSON.parse(r));else render()}catch(e){render()}
   ready=true;render();
 }
@@ -224,7 +237,7 @@ async function boot(){
   docRef=db.doc('turnering/state');
   docRef.onSnapshot(snap=>{
     if(store==='local')return;
-    clearTimeout(timer);store='db';admin=true;
+    clearTimeout(timer);store='db';admin=unlocked();
     if(snap.exists)setState(snap.data());
     if(!snap.metadata?.fromCache)ready=true;
     render();
@@ -293,7 +306,7 @@ function render(){
   const nr=S.rounds.length, r=cur();
   const left=r?r.matches.filter(m=>m.b!=null&&(m.sa==null||m.sb==null)).length:0;
   $('status').innerHTML=!ready?'Laddar turneringen …':
-    !started?'Ingen turnering startad ännu. Gå till <b>Lag</b> för att lägga in lagen.':
+    !started?(admin?'Ingen turnering startad ännu. Gå till <b>Lag</b> för att lägga in lagen.':'Ingen turnering startad ännu.'):
     `<b>${S.teams.length} lag</b> · runda <b>${nr}</b> · ${left?`<b>${left}</b> matcher kvar att rapportera`:'alla matcher i rundan klara'}`+(store==='local'?' · sparas bara i den här webbläsaren':'')+(store==='fb'?(admin?' · inloggad som lärare':' · uppdateras live'):'');
 
   $('tbl').innerHTML=st.map((x,i)=>`<tr class="${i<3&&x.m?'top':''}"><td class="rk">${i+1}</td><td>${esc(x.name)}${x.pl.length?`<span class="plist">${esc(x.pl.join(', '))}</span>`:''}</td><td>${x.m}</td><td>${x.w}</td><td>${x.l}</td><td class="hide-s">${x.f}</td><td class="hide-s">${x.a}</td><td class="${x.d>0?'pos':x.d<0?'neg':''}">${x.d>0?'+':''}${x.d}</td><td class="p">${x.p}</td></tr>`).join('')||`<tr><td colspan="9" style="text-align:left;color:var(--mute)">Inga lag ännu.</td></tr>`;
@@ -320,14 +333,18 @@ function render(){
   const can=ready&&started;
   $('next').disabled=!can||!roundDone(r);
   $('undo').disabled=!can||!r||r.matches.some(m=>m.sa!=null);
-  $('undo').hidden=!r;
+  $('undo').hidden=!r;$('restart2').hidden=!r;$('restart2').disabled=!can;
   $('nexthint').textContent=r&&!roundDone(r)?'Rapportera alla matcher först.':'';
 
   $('hist').innerHTML=S.rounds.map((rd,ri)=>({rd,ri})).reverse().map(({rd,ri})=>`<h3>Runda ${ri+1}</h3><ul>${rd.matches.map(m=>m.b==null?`<li><span>${esc(name(m.a))}</span><span>frirunda</span></li>`:`<li><span>${esc(name(m.a))} – ${esc(name(m.b))}</span><b>${m.sa??'·'} – ${m.sb??'·'}</b></li>`).join('')}</ul>`).join('')||'<p class="sub">Inga rundor spelade ännu.</p>';
 
   document.body.classList.toggle('ro',!admin);
-  $('auth').hidden=store!=='fb';$('loginf').hidden=!!user;$('loggedin').hidden=!user;
-  $('who').textContent=user?(admin?'Inloggad som lärare: ':'Kontot saknar lärarbehörighet: ')+(user.email||''):'';
+  const needLock=store==='fb'||!!PWH;
+  $('lock').hidden=!needLock;
+  $('locklbl').textContent=admin?'Lås':'Lärare';
+  $('shackle').setAttribute('d',admin?'M8 10.5V7a4 4 0 0 1 7.6-1.7':'M8 10.5V7a4 4 0 0 1 8 0v3.5');
+  $('lock').setAttribute('aria-label',admin?'Lås lärarläget':'Lås upp lärarläget');
+  if(!admin&&view==='lag')show('tabell');
   $('setup').hidden=started||!admin;$('teamsview').hidden=!started;
   const tsig=JSON.stringify([S.teams,admin]);
   if(tsig!==render.tsig&&!$('teams').contains(document.activeElement)){
@@ -355,7 +372,7 @@ function ask(msg){return new Promise(res=>{$('dmsg').textContent=msg;$('dlg').hi
 
 /* ---------- händelser ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
-function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+function show(v){if(v==='lag'&&!admin)v='tabell';view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
   ['tabell','matcher','historik','lag'].forEach(x=>$('v-'+x).hidden=x!==v);
   try{history.replaceState(null,'','#'+v)}catch(e){}}
 const h=location.hash.slice(1);if(['tabell','matcher','historik','lag'].includes(h))show(h);
@@ -410,8 +427,16 @@ $('teams').addEventListener('change',async e=>{
   const t=S.teams.find(t=>t.id===id);if(!t||!v||v===t.name){e.target.value=t?.name??'';return}
   t.name=v;if(await save())toast('Namnet ändrat');
 });
+async function restart(){
+  if(!(await ask('Starta om? Alla resultat tas bort och en ny första runda lottas. Lagen och eleverna finns kvar.')))return;
+  S={teams:S.teams,rounds:[]};S.rounds.push(makeRound());
+  if(await save()){toast('Ny runda 1 lottad');show('matcher')}
+}
+$('restart').addEventListener('click',restart);
+$('restart2').addEventListener('click',restart);
 $('reset').addEventListener('click',async()=>{
-  if(!(await ask('Nollställa hela turneringen? Alla lag och resultat försvinner.')))return;
+  if(!(await ask('Nollställa allt? Alla resultat tas bort och du kommer tillbaka till startsidan. Lagen och eleverna finns kvar där så att du kan ändra dem.')))return;
+  D=S.teams.map(t=>({name:t.name,players:(t.players||[]).join('\n')}));keepDraft();drawDraft();
   S={teams:[],rounds:[]};await save();show('lag');
 });
 $('copy').addEventListener('click',async()=>{
@@ -424,12 +449,27 @@ $('doimp').addEventListener('click',async()=>{
   S={teams:d.teams,rounds:d.rounds};await save();toast('Återställd');
 });
 
-$('loginf').addEventListener('submit',async e=>{
-  e.preventDefault();
-  try{await firebase.auth().signInWithEmailAndPassword($('em').value.trim(),$('pw').value);$('pw').value='';toast('Inloggad')}
-  catch(err){toast('Fel e-post eller lösenord')}
+const closeLock=()=>{$('ldlg').hidden=true;$('pw').value='';$('lerr').textContent=''};
+$('lock').addEventListener('click',()=>{
+  if(admin){ // lås
+    if(store==='fb')firebase.auth().signOut();
+    else{try{localStorage.removeItem(AK)}catch(e){}admin=false;render.sig=null;render.tsig=null;render()}
+    toast('Låst');return}
+  $('emrow').hidden=store!=='fb';$('ldlg').hidden=false;(store==='fb'?$('em'):$('pw')).focus();
 });
-$('logout').addEventListener('click',()=>firebase.auth().signOut());
+$('lcancel').addEventListener('click',closeLock);
+$('ldlg').addEventListener('keydown',e=>{if(e.key==='Escape')closeLock()});
+$('lockf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(store==='fb'){
+    try{await firebase.auth().signInWithEmailAndPassword($('em').value.trim(),$('pw').value);closeLock();toast('Upplåst')}
+    catch(err){$('lerr').textContent='Fel e-post eller lösenord'}
+    return}
+  let h='';try{h=await sha($('pw').value)}catch(err){$('lerr').textContent='Webbläsaren kan inte kontrollera lösenordet';return}
+  if(h!==PWH){$('lerr').textContent='Fel lösenord';$('pw').select();return}
+  try{localStorage.setItem(AK,PWH)}catch(err){}
+  admin=true;render.sig=null;render.tsig=null;closeLock();render();toast('Upplåst');
+});
 
 boot();
 }

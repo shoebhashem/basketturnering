@@ -8,6 +8,8 @@ window.TURNERING_CONFIG = {
     projectId: "",
     appId: ""
   },
+  // SHA-256 av lärarlösenordet (används när Firebase inte är inställt). Tomt = inget lås.
+  adminPasswordSha256: "",
   // E-postadresser som får föra in resultat (måste också stå i firestore.rules).
   adminEmails: ["larare@skolan.se"]
 };
