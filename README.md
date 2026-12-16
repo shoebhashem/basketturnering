@@ -6,4 +6,4 @@ Webbapp för en skolturnering i basket (schweiziskt system).
 - Tabell: poäng → målskillnad → flest gjorda poäng.
 - Runda 1 lottas slumpvis, sedan möts lag bredvid varandra i tabellen, helst nya motståndare.
 
-Allt ligger i `index.html`. Netlify publicerar automatiskt vid varje commit till `main`.
+Allt ligger i `index.html`. En GitHub Action publicerar sidan på GitHub Pages vid varje push till `main`.
