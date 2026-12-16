@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basketturnering</title>
+<meta name="claude:search" content="En app för en skolturnering i basket. Läraren för in matchresultat, tabellen räknar poäng och målskillnad, och varje ny runda lottas så att lag med liknande resultat möts, likt schweiziskt system. Orange basketfärger med tabell, matcher och historik.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15100c);--ink:light-dark(#16120f,#f6efe8);--mute:light-dark(#6b625b,#b3a79c);
+--or:#f2661c;--orink:#1a0d04;--wood:light-dark(#f6e7d4,#2a1e14);--line:light-dark(#e6ddd3,#3a2c20);
+--card:light-dark(#fffaf4,#1e1610);--win:light-dark(#0f7a3d,#5fd08f);--lose:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+.scroll{overflow-x:auto}
+header{background:var(--or);color:var(--orink);position:relative;overflow:hidden}
+.hin{max-width:1240px;margin:0 auto;padding:22px 16px 0;position:relative;z-index:1}
+header h1{font-size:clamp(34px,7vw,52px);font-weight:700}
+header p{margin:4px 0 14px;font-weight:500;max-width:60ch}
+header svg.ball{position:absolute;right:-40px;top:-50px;width:230px;height:230px;opacity:.9}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{font:600 17px "Barlow Condensed",sans-serif;border:0;background:transparent;color:var(--orink);padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:22px 16px 60px}
+.status{font-size:14px;color:var(--mute);margin:0 0 16px}
+.status b{color:var(--ink)}
+section[hidden]{display:none}
+h2{font-size:34px;margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 18px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 14px Barlow,sans-serif;color:var(--mute)}
+th:nth-child(2),td:nth-child(2){text-align:left;white-space:normal}
+td.p{font:700 22px "Barlow Condensed",sans-serif;color:var(--or)}
+td.rk{font:700 20px "Barlow Condensed",sans-serif;width:2.5em}
+tr.top td{background:var(--wood)}
+.pos{color:var(--win)}.neg{color:var(--lose)}
+.matches{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px 10px;align-items:center}
+.m .t{font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.m .t.b{text-align:right}
+.m .t small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.sc{display:flex;gap:6px;align-items:center}
+.sc input{width:52px;height:48px;font:700 24px "Barlow Condensed",sans-serif;text-align:center;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.sc input:focus{outline:3px solid var(--or);outline-offset:1px;border-color:var(--or)}
+.m .row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.m.done{border-color:var(--or)}
+.m.done .row .ok{color:var(--win);font-weight:600}
+.m .w{color:var(--win)}
+.bye{grid-column:1/-1;text-align:center;color:var(--mute)}
+button.b{font:600 16px Barlow,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:2px solid var(--or);background:var(--or);color:var(--orink);cursor:pointer}
+button.b.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.b.sm{min-height:40px;padding:6px 14px;font-size:15px}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0}
+.note{background:var(--wood);border-radius:12px;padding:12px 14px;font-size:15px}
+textarea,input.txt{width:100%;font:16px Barlow,sans-serif;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:300px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:18px 0 26px}
+.rules div{border-top:4px solid var(--or);padding-top:8px}
+.rules b{font:700 26px "Barlow Condensed",sans-serif;display:block}
+.hist h3{font-size:24px;margin:22px 0 8px}
+.hist ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px 18px}
+.hist li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.5);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg[hidden]{display:none}
+.dlg div{background:var(--bg);border-radius:14px;padding:20px;max-width:420px}
+.dlg p{margin:0 0 16px}
+details{margin-top:30px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 5px}.hide-s{display:none}header svg.ball{width:150px;height:150px;right:-50px;top:-50px;opacity:.35}}
+</style>
+</head>
+<body>
+<header>
+ <svg class="ball" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#d9520f" stroke="#1a0d04" stroke-width="3"/><path d="M4 50h92M50 4v92M18 18c18 16 18 48 0 64M82 18c-18 16-18 48 0 64" fill="none" stroke="#1a0d04" stroke-width="3"/></svg>
+ <div class="hin">
+  <h1>Basketturnering</h1>
+  <p>Först till 5 vinner. Vinst ger 3 poäng. Varje ny runda lottas så att lag med liknande resultat möts.</p>
+  <nav role="tablist">
+   <button role="tab" data-v="tabell" aria-selected="true">Tabell</button>
+   <button role="tab" data-v="matcher" aria-selected="false">Matcher</button>
+   <button role="tab" data-v="historik" aria-selected="false">Historik</button>
+   <button role="tab" data-v="lag" aria-selected="false">Lag</button>
+  </nav>
+ </div>
+</header>
+<main>
+ <p class="status" id="status">Laddar turneringen …</p>
+
+ <section id="v-tabell">
+  <h2>Tabell</h2>
+  <p class="sub">Sorteras på poäng, sedan målskillnad, sedan flest gjorda poäng.</p>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Lag</th><th>M</th><th>V</th><th>F</th><th class="hide-s">Gjorda</th><th class="hide-s">Insl.</th><th>+/−</th><th>P</th></tr></thead><tbody id="tbl"></tbody></table></div>
+ </section>
+
+ <section id="v-matcher" hidden>
+  <h2 id="rtitle">Matcher</h2>
+  <p class="sub" id="rsub"></p>
+  <div class="matches" id="mlist"></div>
+  <div class="bar">
+   <button class="b" id="next">Lotta nästa runda</button>
+   <button class="b ghost" id="undo">Ta bort senaste rundan</button>
+   <span class="sub" id="nexthint" style="margin:0"></span>
+  </div>
+ </section>
+
+ <section id="v-historik" hidden>
+  <h2>Historik</h2>
+  <p class="sub">Alla spelade rundor, senaste först.</p>
+  <div class="hist" id="hist"></div>
+ </section>
+
+ <section id="v-lag" hidden>
+  <div id="setup">
+   <h2>Starta turneringen</h2>
+   <p class="sub">Skriv ett lag per rad. Första rundan lottas slumpvis, sedan möts lag med liknande resultat.</p>
+   <div class="rules">
+    <div><b>5 poäng</b>Först till 5 vinner matchen</div>
+    <div><b>3 – 0</b>Vinst ger 3 poäng, förlust 0</div>
+    <div><b>+/−</b>Målskillnad avgör vid lika poäng</div>
+    <div><b>Nya möten</b>Lag möter nya motståndare så långt det går</div>
+   </div>
+   <textarea id="names" aria-label="Lagnamn, ett per rad"></textarea>
+   <div class="bar"><button class="b" id="start">Starta och lotta runda 1</button><span class="sub" id="cnt" style="margin:0"></span></div>
+  </div>
+  <div id="teamsview" hidden>
+   <h2>Lag</h2>
+   <p class="sub">Klicka på ett namn för att ändra det.</p>
+   <div class="teams" id="teams"></div>
+   <div class="bar"><button class="b ghost" id="reset">Nollställ hela turneringen</button></div>
+  </div>
+  <details>
+   <summary>Säkerhetskopia</summary>
+   <p class="sub">Kopiera all turneringsdata som text, eller klistra in en tidigare kopia för att återställa.</p>
+   <div class="bar"><button class="b ghost sm" id="copy">Kopiera säkerhetskopia</button></div>
+   <textarea id="imp" style="min-height:120px" aria-label="Klistra in säkerhetskopia"></textarea>
+   <div class="bar"><button class="b ghost sm" id="doimp">Återställ från texten ovan</button></div>
+  </details>
+ </section>
+</main>
+
+<div class="dlg" id="dlg" hidden><div><p id="dmsg"></p><div class="bar" style="margin:0"><button class="b" id="dyes">Ja</button><button class="b ghost" id="dno">Avbryt</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={teams:[],rounds:[]};
+let ready=false, store=null, docRef=null, view='tabell';
+const LS='basketturnering-v1';
+
+/* ---------- lagring ---------- */
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
+async function save(){
+  S.updated=Date.now();
+  if(store==='db'){try{await docRef.set(JSON.parse(JSON.stringify(S)))}catch(e){toast('Kunde inte spara – försök igen');console.error(e);return false}}
+  else{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+  render();return true;
+}
+function setState(d){S={teams:d?.teams||[],rounds:d?.rounds||[],updated:d?.updated||0};render()}
+
+function initLocal(){
+  store='local';
+  try{const r=localStorage.getItem(LS);if(r)setState(JSON.parse(r));else render()}catch(e){render()}
+  ready=true;render();
+}
+async function boot(){
+  render();
+  let db=null;
+  const timer=setTimeout(()=>{if(!ready)initLocal()},10000);
+  try{db=await window.claude?.use?.('db')}catch(e){}
+  if(!db){clearTimeout(timer);if(!ready)initLocal();return}
+  docRef=db.doc('turnering/state');
+  docRef.onSnapshot(snap=>{
+    if(store==='local')return;
+    clearTimeout(timer);store='db';
+    if(snap.exists)setState(snap.data());
+    if(!snap.metadata?.fromCache)ready=true;
+    render();
+  },err=>{console.error(err);clearTimeout(timer);if(!ready)initLocal()});
+}
+
+/* ---------- beräkningar ---------- */
+const ord=n=>n+((n%10===1||n%10===2)&&n%100!==11&&n%100!==12?':a':':e');
+const name=id=>S.teams.find(t=>t.id===id)?.name??'?';
+function standings(){
+  const T={};S.teams.forEach(t=>T[t.id]={id:t.id,name:t.name,m:0,w:0,l:0,f:0,a:0,p:0,bye:0});
+  S.rounds.forEach(r=>r.matches.forEach(m=>{
+    if(m.b==null){const x=T[m.a];if(x){x.p+=3;x.bye++}return}
+    if(m.sa==null||m.sb==null)return;
+    const A=T[m.a],B=T[m.b];if(!A||!B)return;
+    A.m++;B.m++;A.f+=m.sa;A.a+=m.sb;B.f+=m.sb;B.a+=m.sa;
+    if(m.sa>m.sb){A.w++;A.p+=3;B.l++}else{B.w++;B.p+=3;A.l++}
+  }));
+  return Object.values(T).map(x=>({...x,d:x.f-x.a})).sort((x,y)=>y.p-x.p||y.d-x.d||y.f-x.f||x.name.localeCompare(y.name,'sv'));
+}
+const key=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+function playedSet(){const s=new Set();S.rounds.forEach(r=>r.matches.forEach(m=>{if(m.b!=null)s.add(key(m.a,m.b))}));return s}
+
+function pairRanked(ids,played){
+  // Para ihop uppifrån: 1:an mot närmaste lag den inte mött, med backtracking.
+  let steps=0;
+  const dfs=list=>{
+    if(!list.length)return[];
+    if(++steps>200000)return null;
+    const f=list[0];
+    for(let j=1;j<list.length;j++){
+      if(played.has(key(f,list[j])))continue;
+      const rest=list.filter((_,k)=>k!==0&&k!==j);
+      const r=dfs(rest);if(r)return[[f,list[j]],...r];
+    }
+    return null;
+  };
+  let res=dfs(ids);
+  if(!res){ // omöjligt utan omspel: tillåt omspel men undvik så gott det går
+    res=[];const left=[...ids];
+    while(left.length){const f=left.shift();let j=left.findIndex(x=>!played.has(key(f,x)));if(j<0)j=0;res.push([f,left.splice(j,1)[0]])}
+  }
+  return res;
+}
+function makeRound(){
+  const played=playedSet();
+  let ids;
+  if(!S.rounds.length){ids=S.teams.map(t=>t.id);for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}}
+  else ids=standings().map(x=>x.id);
+  const matches=[];
+  if(ids.length%2){ // udda antal: lägst placerade laget utan tidigare frirunda får frirunda
+    const st=standings();const byes={};st.forEach(x=>byes[x.id]=x.bye);
+    let pick=[...ids].reverse().find(id=>!byes[id])??ids[ids.length-1];
+    ids=ids.filter(x=>x!==pick);matches.push({a:pick,b:null});
+  }
+  const pairs=pairRanked(ids,played).map(([a,b])=>({a,b,sa:null,sb:null}));
+  return {matches:[...pairs,...matches]};
+}
+const cur=()=>S.rounds[S.rounds.length-1];
+const roundDone=r=>r&&r.matches.every(m=>m.b==null||(m.sa!=null&&m.sb!=null));
+
+/* ---------- rendering ---------- */
+function render(){
+  const st=standings(), started=S.teams.length>0;
+  const nr=S.rounds.length, r=cur();
+  const left=r?r.matches.filter(m=>m.b!=null&&(m.sa==null||m.sb==null)).length:0;
+  $('status').innerHTML=!ready?'Laddar turneringen …':
+    !started?'Ingen turnering startad ännu. Gå till <b>Lag</b> för att lägga in lagen.':
+    `<b>${S.teams.length} lag</b> · runda <b>${nr}</b> · ${left?`<b>${left}</b> matcher kvar att rapportera`:'alla matcher i rundan klara'}`+(store==='local'?' · sparas bara i den här webbläsaren':'');
+
+  $('tbl').innerHTML=st.map((x,i)=>`<tr class="${i<3&&x.m?'top':''}"><td class="rk">${i+1}</td><td>${esc(x.name)}</td><td>${x.m}</td><td>${x.w}</td><td>${x.l}</td><td class="hide-s">${x.f}</td><td class="hide-s">${x.a}</td><td class="${x.d>0?'pos':x.d<0?'neg':''}">${x.d>0?'+':''}${x.d}</td><td class="p">${x.p}</td></tr>`).join('')||`<tr><td colspan="9" style="text-align:left;color:var(--mute)">Inga lag ännu.</td></tr>`;
+
+  // matcher – bygg bara om när rundan eller dess resultat ändras, så att inmatning inte försvinner
+  const sig=JSON.stringify([nr,r?.matches,S.teams,ready]);
+  if(sig!==render.sig){
+    render.sig=sig;
+    $('rtitle').textContent=r?`Runda ${nr}`:'Matcher';
+    $('rsub').textContent=r?(nr===1?'Första rundan är slumpvis lottad.':'Lottad efter tabellen: lag med liknande poäng och målskillnad möts, helst nya motståndare.'):'Starta turneringen under Lag för att lotta första rundan.';
+    const pos={};st.forEach((x,i)=>pos[x.id]=i+1);
+    $('mlist').innerHTML=r?r.matches.map((m,i)=>{
+      if(m.b==null)return`<div class="m done"><div class="bye"><b>${esc(name(m.a))}</b> har frirunda (räknas som vinst, 3 poäng)</div></div>`;
+      const done=m.sa!=null&&m.sb!=null;
+      const wa=done&&m.sa>m.sb, wb=done&&m.sb>m.sa;
+      return`<div class="m${done?' done':''}" data-i="${i}">
+        <div class="t${wa?' w':''}">${esc(name(m.a))}<small>${ord(pos[m.a])} i tabellen</small></div>
+        <div class="sc"><input inputmode="numeric" type="number" min="0" max="99" id="sa${i}" aria-label="Poäng ${esc(name(m.a))}" value="${m.sa??''}"><span>–</span><input inputmode="numeric" type="number" min="0" max="99" id="sb${i}" aria-label="Poäng ${esc(name(m.b))}" value="${m.sb??''}"></div>
+        <div class="t b${wb?' w':''}">${esc(name(m.b))}<small>${ord(pos[m.b])} i tabellen</small></div>
+        <div class="row"><span class="${done?'ok':''}">${done?'Resultat sparat':'Ej rapporterad'}</span><button class="b sm" data-save="${i}">${done?'Ändra':'Spara'}</button></div>
+      </div>`}).join(''):'';
+  }
+  const can=ready&&started;
+  $('next').disabled=!can||!roundDone(r);
+  $('undo').disabled=!can||!r||r.matches.some(m=>m.sa!=null);
+  $('undo').hidden=!r;
+  $('nexthint').textContent=r&&!roundDone(r)?'Rapportera alla matcher först.':'';
+
+  $('hist').innerHTML=S.rounds.map((rd,ri)=>({rd,ri})).reverse().map(({rd,ri})=>`<h3>Runda ${ri+1}</h3><ul>${rd.matches.map(m=>m.b==null?`<li><span>${esc(name(m.a))}</span><span>frirunda</span></li>`:`<li><span>${esc(name(m.a))} – ${esc(name(m.b))}</span><b>${m.sa??'·'} – ${m.sb??'·'}</b></li>`).join('')}</ul>`).join('')||'<p class="sub">Inga rundor spelade ännu.</p>';
+
+  $('setup').hidden=started;$('teamsview').hidden=!started;
+  $('teams').innerHTML=S.teams.map(t=>`<input class="txt" id="tn-${esc(t.id)}" data-tid="${esc(t.id)}" value="${esc(t.name)}" aria-label="Lagnamn">`).join('');
+  $('start').disabled=!ready;
+  cnt();
+}
+function cnt(){const n=lines().length;$('cnt').textContent=`${n} lag`}
+const lines=()=>$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+
+/* ---------- dialog ---------- */
+function ask(msg){return new Promise(res=>{$('dmsg').textContent=msg;$('dlg').hidden=false;$('dyes').focus();
+  const done=v=>{$('dlg').hidden=true;$('dyes').onclick=$('dno').onclick=null;res(v)};
+  $('dyes').onclick=()=>done(true);$('dno').onclick=()=>done(false)})}
+
+/* ---------- händelser ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  ['tabell','matcher','historik','lag'].forEach(x=>$('v-'+x).hidden=x!==v);
+  try{history.replaceState(null,'','#'+v)}catch(e){}}
+const h=location.hash.slice(1);if(['tabell','matcher','historik','lag'].includes(h))show(h);
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['tabell','matcher','historik','lag'].includes(h))show(h)});
+
+$('names').value=Array.from({length:20},(_,i)=>`Lag ${i+1}`).join('\n');
+$('names').addEventListener('input',cnt);
+
+$('start').addEventListener('click',async()=>{
+  const n=lines();
+  if(n.length<2){toast('Minst två lag behövs');return}
+  if(new Set(n.map(s=>s.toLowerCase())).size!==n.length){toast('Två lag har samma namn');return}
+  S={teams:n.map((nm,i)=>({id:'t'+(i+1),name:nm})),rounds:[]};
+  S.rounds.push(makeRound());
+  if(await save()){toast('Runda 1 lottad');show('matcher')}
+});
+
+$('mlist').addEventListener('click',async e=>{
+  const i=e.target.closest('[data-save]')?.dataset.save;if(i==null)return;
+  const a=$('sa'+i).value.trim(),b=$('sb'+i).value.trim();
+  if(a===''||b===''){toast('Fyll i båda lagens poäng');return}
+  const sa=+a,sb=+b;
+  if(!Number.isInteger(sa)||!Number.isInteger(sb)||sa<0||sb<0){toast('Ange hela poäng, 0 eller mer');return}
+  if(sa===sb){toast('Matchen kan inte sluta oavgjort');return}
+  if(Math.max(sa,sb)!==5&&!(await ask(`Vinnaren har ${Math.max(sa,sb)} poäng, inte 5. Spara ändå?`)))return;
+  const m=cur().matches[i];m.sa=sa;m.sb=sb;
+  if(await save())toast('Sparat');
+});
+$('mlist').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const i=e.target.closest('.m').dataset.i;$('mlist').querySelector(`[data-save="${i}"]`).click()}});
+
+$('next').addEventListener('click',async()=>{
+  if(!roundDone(cur()))return;
+  S.rounds.push(makeRound());
+  if(await save()){toast(`Runda ${S.rounds.length} lottad`);scrollTo(0,0)}
+});
+$('undo').addEventListener('click',async()=>{
+  if(!(await ask(`Ta bort runda ${S.rounds.length}? Den har inga resultat ännu.`)))return;
+  S.rounds.pop();await save();
+});
+$('teams').addEventListener('change',async e=>{
+  const id=e.target.dataset.tid;if(!id)return;const v=e.target.value.trim();
+  const t=S.teams.find(t=>t.id===id);if(!t||!v||v===t.name){e.target.value=t?.name??'';return}
+  t.name=v;if(await save())toast('Namnet ändrat');
+});
+$('reset').addEventListener('click',async()=>{
+  if(!(await ask('Nollställa hela turneringen? Alla lag och resultat försvinner.')))return;
+  S={teams:[],rounds:[]};await save();show('lag');
+});
+$('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Kopierat')}catch(e){$('imp').value=JSON.stringify(S);toast('Markera texten nedan och kopiera')}
+});
+$('doimp').addEventListener('click',async()=>{
+  let d;try{d=JSON.parse($('imp').value)}catch(e){toast('Texten går inte att läsa');return}
+  if(!Array.isArray(d?.teams)||!Array.isArray(d?.rounds)){toast('Det ser inte ut som en säkerhetskopia');return}
+  if(!(await ask('Ersätta nuvarande turnering med säkerhetskopian?')))return;
+  S={teams:d.teams,rounds:d.rounds};await save();toast('Återställd');
+});
+
+boot();
+}
+</script>
+</body>
+</html>
