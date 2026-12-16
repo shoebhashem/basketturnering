@@ -356,9 +356,9 @@ function render(){
   cnt();
 }
 function cnt(){const n=D.filter(d=>d.name.trim()).length;$('cnt').textContent=`${n} lag`}
-let D=Array.from({length:20},(_,i)=>({name:`Lag ${i+1}`,players:''}));
-try{const d=JSON.parse(localStorage.getItem(LS+'-draft'));if(Array.isArray(d)&&d.length)D=d}catch(e){}
-const keepDraft=()=>{try{localStorage.setItem(LS+'-draft',JSON.stringify(D))}catch(e){}};
+let D=Array.from({length:4},(_,i)=>({name:`Lag ${i+1}`,players:''}));
+try{const d=JSON.parse(localStorage.getItem(LS+'-draft2'));if(Array.isArray(d)&&d.length)D=d}catch(e){}
+const keepDraft=()=>{try{localStorage.setItem(LS+'-draft2',JSON.stringify(D))}catch(e){}};
 function drawDraft(){
   $('draft').innerHTML=D.map((d,i)=>`<div class="tc"><div style="display:flex;gap:8px"><input class="txt" id="dn${i}" data-dn="${i}" value="${esc(d.name)}" aria-label="Lagnamn ${i+1}"><button class="b ghost sm" data-dx="${i}" aria-label="Ta bort ${esc(d.name)}">✕</button></div><textarea id="dp${i}" data-dp="${i}" aria-label="Elever i ${esc(d.name)}" placeholder="Elevernas namn, en per rad">${esc(d.players)}</textarea></div>`).join('');
   cnt();
